@@ -7,6 +7,9 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Leaflet Maps untuk Peta Pengantaran Status Dikirim -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         tailwind.config = {
             theme: {
@@ -36,14 +39,29 @@
     <style>
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @media print {
+            body * { visibility: hidden !important; }
+            #invoicePrintableArea, #invoicePrintableArea * { visibility: visible !important; }
+            #invoicePrintableArea {
+                position: fixed !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 16px !important;
+            }
+            .no-print { display: none !important; }
+        }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-800 font-sans antialiased selection:bg-segar-200 selection:text-segar-900">
 
     <!-- 1. STICKY NAVIGATION BAR -->
-    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 md:h-20 gap-3">
+            <div class="flex items-center justify-between h-16 md:h-20 gap-2 sm:gap-3">
 
                 <!-- Logo & Nama Toko Dinamis (Klik 3x dalam 2 detik untuk login admin) -->
                 <a href="#top" onclick="handleLogoSecretClick(event)" class="flex items-center gap-2.5 flex-shrink-0 group select-none">
@@ -65,8 +83,10 @@
                     </div>
                 </div>
 
-                <!-- Tombol Aksi: Keranjang + Kontrol Admin (Hanya muncul jika admin login) -->
-                <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Tombol Aksi: Akun Pelanggan + Pesanan Saya + Keranjang + Kontrol Admin -->
+                <div class="flex items-center gap-1.5 sm:gap-2.5">
+                    <div id="customerNavControls" class="flex items-center gap-1.5 sm:gap-2"></div>
+
                     <button id="headerCartBtn" onclick="toggleCart()" class="relative flex items-center gap-2 bg-segar-50 hover:bg-segar-100 text-segar-800 px-3 sm:px-4 py-2.5 rounded-full font-semibold text-sm transition-all border border-segar-200 cursor-pointer">
                         <i data-lucide="shopping-bag" class="w-5 h-5 text-segar-600"></i>
                         <span class="hidden sm:inline">Keranjang</span>
@@ -90,7 +110,35 @@
     </header>
 
     <!-- VIEW 1: HALAMAN TOKO PELANGGAN -->
-    <div id="storeView">
+    <div id="storeView" class="no-print">
+        <!-- Sub-bar Pesanan & Status Pengiriman Pelanggan (Muncul saat pelanggan login atau diklik) -->
+        <section id="customerOrdersSection" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+            <div class="bg-white rounded-3xl border border-gray-200 shadow-xs p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-4">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-segar-700 bg-segar-50 border border-segar-200 px-3 py-1 rounded-full mb-1.5">
+                            <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                            <span>Akun Pelanggan: <span id="activeCustomerNameLabel">-</span></span>
+                        </span>
+                        <h2 class="font-heading text-xl sm:text-2xl font-extrabold text-gray-900">Riwayat &amp; Status Pesanan Saya</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">Pantau status terbaru pesanan, cetak/kirim invoice, dan lihat peta pengantaran saat berstatus <strong>Dikirim</strong>.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="renderCustomerOrders()" class="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Segarkan</span>
+                        </button>
+                        <button onclick="logoutCustomer()" class="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                            <span>Keluar Akun</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="customerOrdersList" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+            </div>
+        </section>
+
         <section class="relative bg-gradient-to-br from-segar-900 via-segar-800 to-segar-700 text-white overflow-hidden">
             <div class="absolute inset-0 opacity-10 pointer-events-none">
                 <svg class="h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -226,7 +274,6 @@
             </div>
         </main>
 
-        <!-- Footer Toko -->
         <footer class="bg-gray-900 text-gray-300 py-10 mt-8">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
@@ -239,8 +286,8 @@
         </footer>
     </div>
 
-    <!-- VIEW 2: DASHBOARD ADMIN (HANYA TERBUKA SETELAH LOGIN ADMIN) -->
-    <div id="adminDashboardView" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- VIEW 2: DASHBOARD ADMIN -->
+    <div id="adminDashboardView" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 no-print">
         <div class="bg-white rounded-3xl p-6 border border-gray-200 shadow-xs mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
                 <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-segar-700 bg-segar-50 border border-segar-200 px-3 py-1 rounded-full mb-2">
@@ -248,10 +295,9 @@
                     <span>Dashboard Admin • <span id="adminActiveUserLabel">admin</span> • Toko: <span id="adminActiveStoreLabel" class="underline">Segar</span></span>
                 </div>
                 <h1 class="font-heading text-2xl sm:text-3xl font-extrabold text-gray-900">Panel Pengelolaan Toko</h1>
-                <p class="text-sm text-gray-500 mt-0.5">Kelola pesanan, katalog produk, pengaturan toko, dan buat toko baru khusus untuk akun admin Anda.</p>
+                <p class="text-sm text-gray-500 mt-0.5">Kelola pesanan, katalog produk, pengaturan toko, invoice, dan buat toko baru khusus untuk akun admin Anda.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
-                <!-- Tombol Create Toko Baru: Hanya dirender saat admin terautentikasi -->
                 <div id="adminCreateStoreActionSlot"></div>
                 <button onclick="switchView('store')" class="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold text-sm rounded-xl flex items-center gap-2 transition-colors cursor-pointer">
                     <i data-lucide="external-link" class="w-4 h-4"></i>
@@ -264,7 +310,6 @@
             </div>
         </div>
 
-        <!-- Tab Navigasi Admin -->
         <div class="flex gap-2 mb-6 border-b border-gray-200 pb-px overflow-x-auto no-scrollbar">
             <button onclick="switchAdminTab('orders')" id="tabBtnOrders" class="px-5 py-3 font-heading font-bold text-sm rounded-t-xl border-b-2 border-segar-600 text-segar-700 bg-white flex items-center gap-2 whitespace-nowrap cursor-pointer">
                 <i data-lucide="clipboard-list" class="w-4 h-4"></i>
@@ -360,13 +405,11 @@
 
                 <form id="productCrudForm" onsubmit="handleProductSubmit(event)" class="space-y-4">
                     <input type="hidden" id="editProductId">
-
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nama Produk *</label>
                         <input type="text" id="prodName" required placeholder="Contoh: Bayam Jepang Segar"
                             class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                     </div>
-
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Kategori *</label>
@@ -383,7 +426,6 @@
                                 class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                         </div>
                     </div>
-
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Harga (Rp) *</label>
@@ -396,13 +438,11 @@
                                 class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                         </div>
                     </div>
-
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi &amp; Catatan Kesegaran</label>
                         <textarea id="prodDesc" rows="2" placeholder="Dipanen segar pagi ini, kualitas pilihan untuk masakan keluarga."
                             class="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:bg-white focus:border-segar-500 outline-none"></textarea>
                     </div>
-
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Foto Produk (Upload Perangkat atau URL)</label>
                         <div class="flex items-center gap-3 mb-2">
@@ -415,13 +455,12 @@
                                     <span>Pilih Foto</span>
                                     <input type="file" id="prodImageFile" accept="image/*" onchange="handleProductImageFile(event)" class="hidden">
                                 </label>
-                                <p class="text-[11px] text-gray-400">Otomatis dikompresi agar ringan.</p>
+                                <p class="text-[11px] text-gray-400">Otomatis disimpan ke data toko.</p>
                             </div>
                         </div>
                         <input type="url" id="prodImageUrl" oninput="handleProductImageUrlInput(this.value)" placeholder="https://contoh.com/foto-produk.jpg"
                             class="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:bg-white focus:border-segar-500 outline-none">
                     </div>
-
                     <button type="submit" id="submitProductBtn" class="w-full py-3 bg-segar-600 hover:bg-segar-700 text-white font-bold text-sm rounded-xl shadow-md shadow-segar-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
                         <i data-lucide="save" class="w-4 h-4"></i>
                         <span>Simpan Produk ke Etalase</span>
@@ -435,7 +474,6 @@
                     <input type="text" id="adminSearchInput" oninput="renderAdminProductTable()" placeholder="Cari nama produk..."
                         class="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:bg-white focus:border-segar-500 outline-none w-full sm:w-56">
                 </div>
-
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
@@ -461,7 +499,6 @@
                         <i data-lucide="store" class="w-5 h-5 text-segar-600"></i>
                         <span>Identitas &amp; Logo Toko</span>
                     </h3>
-
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                         <div class="md:col-span-4 flex flex-col items-center p-4 bg-gray-50 rounded-2xl border border-gray-200 text-center">
                             <div id="settingsLogoPreview" class="w-16 h-16 bg-segar-600 rounded-2xl flex items-center justify-center text-white shadow-md overflow-hidden mb-3 text-2xl font-bold">
@@ -472,7 +509,6 @@
                                 Gunakan Ikon Daun Default
                             </button>
                         </div>
-
                         <div class="md:col-span-8 space-y-4">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
@@ -484,7 +520,6 @@
                                     <input type="text" id="setStoreTagline" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                                 </div>
                             </div>
-
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Logo Toko (Upload Gambar, Emoji, atau URL)</label>
                                 <div class="flex flex-col sm:flex-row gap-2">
@@ -506,7 +541,6 @@
                         <i data-lucide="layout" class="w-5 h-5 text-segar-600"></i>
                         <span>Konten Banner Utama (Hero)</span>
                     </h3>
-
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Badge Promo Singkat</label>
@@ -517,12 +551,10 @@
                             <input type="text" id="setHeroBtnText" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                         </div>
                     </div>
-
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Judul Utama Banner</label>
                         <input type="text" id="setHeroTitle" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                     </div>
-
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi Singkat Banner</label>
                         <textarea id="setHeroDesc" rows="2" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none"></textarea>
@@ -534,7 +566,6 @@
                         <i data-lucide="phone-call" class="w-5 h-5 text-segar-600"></i>
                         <span>Kontak WhatsApp &amp; Informasi Footer</span>
                     </h3>
-
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nomor WhatsApp Admin (Format: 628...)</label>
@@ -545,7 +576,6 @@
                             <input type="text" id="setStoreAddress" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                         </div>
                     </div>
-
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi Footer Toko</label>
                         <textarea id="setFooterDesc" rows="2" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none"></textarea>
@@ -557,7 +587,6 @@
                         <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                         <span>Reset Data Toko Aktif</span>
                     </button>
-
                     <button type="submit" class="w-full sm:w-auto px-8 py-3 bg-segar-600 hover:bg-segar-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-segar-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
                         <i data-lucide="check-circle" class="w-4 h-4"></i>
                         <span>Simpan Pengaturan Toko</span>
@@ -578,7 +607,6 @@
                     <span>Create Toko Baru</span>
                 </button>
             </div>
-
             <div id="adminStoresListGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
         </div>
 
@@ -591,7 +619,7 @@
                             <i data-lucide="key-round" class="w-5 h-5 text-amber-500"></i>
                             <span>Keamanan Akun Admin</span>
                         </h3>
-                        <p class="text-xs text-gray-500 mt-1">Ubah username dan password admin. Kredensial ini berlaku untuk akses admin Anda.</p>
+                        <p class="text-xs text-gray-500 mt-1">Ubah username dan password admin.</p>
                     </div>
                     <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full self-start sm:self-center">
                         <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
@@ -646,7 +674,6 @@
                     <button type="button" onclick="openResetCredentialsModal()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 underline cursor-pointer">
                         Kembalikan Kredensial ke Bawaan (admin / 123)
                     </button>
-
                     <button type="submit" class="w-full sm:w-auto px-7 py-3 bg-gray-900 hover:bg-gray-800 text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer">
                         <i data-lucide="lock" class="w-4 h-4 text-amber-400"></i>
                         <span>Simpan Username &amp; Password</span>
@@ -656,8 +683,175 @@
         </div>
     </div>
 
+    <!-- MODAL DAFTAR & LOGIN KUSTOMER -->
+    <div id="customerAuthModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5 relative">
+            <button onclick="closeCustomerAuthModal()" class="absolute top-5 right-5 p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="text-center space-y-1">
+                <div class="w-12 h-12 bg-segar-100 text-segar-700 rounded-2xl flex items-center justify-center mx-auto">
+                    <i data-lucide="user-circle" class="w-7 h-7"></i>
+                </div>
+                <h3 class="font-heading font-extrabold text-xl text-gray-900">Akun Pelanggan</h3>
+                <p class="text-xs text-gray-500">Masuk atau daftar untuk melacak status pesanan &amp; cetak invoice.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-2xl">
+                <button type="button" id="authTabLoginBtn" onclick="switchCustomerAuthTab('login')" class="py-2 rounded-xl text-xs font-bold bg-white text-segar-800 shadow-2xs cursor-pointer">
+                    Login Kustomer
+                </button>
+                <button type="button" id="authTabRegisterBtn" onclick="switchCustomerAuthTab('register')" class="py-2 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 cursor-pointer">
+                    Daftar Akun Baru
+                </button>
+            </div>
+
+            <p id="customerAuthError" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-200"></p>
+
+            <!-- Form Login Kustomer -->
+            <form id="customerLoginForm" onsubmit="handleCustomerLogin(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Email atau Username *</label>
+                    <input type="text" id="custLoginIdentifier" required placeholder="contoh: rina@email.com atau rina"
+                        class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Password *</label>
+                    <input type="password" id="custLoginPassword" required placeholder="Masukkan password"
+                        class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
+                </div>
+                <button type="submit" class="w-full py-3 bg-segar-600 hover:bg-segar-700 text-white font-bold text-sm rounded-xl shadow-md shadow-segar-600/20 cursor-pointer">
+                    Masuk &amp; Belanja
+                </button>
+            </form>
+
+            <!-- Form Daftar Kustomer Baru -->
+            <form id="customerRegisterForm" onsubmit="handleCustomerRegister(event)" class="hidden space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Nama Lengkap *</label>
+                    <input type="text" id="custRegName" required placeholder="Contoh: Rina Wijaya"
+                        class="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Email / Username *</label>
+                        <input type="text" id="custRegEmail" required placeholder="rina@email.com"
+                            class="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">No. WhatsApp *</label>
+                        <input type="tel" id="custRegWa" required placeholder="081234567890"
+                            class="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Alamat Pengiriman *</label>
+                    <textarea id="custRegAddress" rows="2" required placeholder="Jl. Mawar No. 10, Bekasi"
+                        class="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:bg-white focus:border-segar-500 outline-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Password *</label>
+                    <input type="password" id="custRegPassword" required minlength="4" placeholder="Minimal 4 karakter"
+                        class="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
+                </div>
+                <button type="submit" class="w-full py-3 bg-segar-600 hover:bg-segar-700 text-white font-bold text-sm rounded-xl shadow-md shadow-segar-600/20 cursor-pointer">
+                    Daftar Akun Kustomer
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PETA PENGANTARAN (STATUS DIKIRIM) -->
+    <div id="deliveryMapModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 relative">
+            <button onclick="closeDeliveryMapModal()" class="absolute top-5 right-5 p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-sky-50 text-sky-700 text-xs font-bold rounded-full border border-sky-200 mb-1.5">
+                    <i data-lucide="truck" class="w-3.5 h-3.5"></i>
+                    <span>Status: Dikirim • Peta Rute Pengantaran</span>
+                </span>
+                <h3 id="mapModalTitle" class="font-heading font-extrabold text-xl text-gray-900">Rute Pengiriman Pesanan</h3>
+                <p id="mapModalSubtitle" class="text-xs text-gray-500 mt-0.5"></p>
+            </div>
+
+            <div id="deliveryMapCanvas" class="w-full h-72 sm:h-80 rounded-2xl border border-gray-200 overflow-hidden bg-emerald-50 relative flex items-center justify-center">
+                <div class="text-center p-4 text-xs text-gray-500">Memuat peta rute pengantaran...</div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-gray-50 p-3.5 rounded-2xl border border-gray-100">
+                <div>
+                    <p class="text-gray-400 font-semibold">Titik Awal (Toko)</p>
+                    <p id="mapOriginLabel" class="font-bold text-gray-800 mt-0.5">-</p>
+                </div>
+                <div>
+                    <p class="text-gray-400 font-semibold">Tujuan (Alamat Pelanggan)</p>
+                    <p id="mapDestLabel" class="font-bold text-gray-800 mt-0.5">-</p>
+                </div>
+                <div>
+                    <p class="text-gray-400 font-semibold">Estimasi Pengiriman</p>
+                    <p id="mapEtaLabel" class="font-bold text-segar-700 mt-0.5">~20-35 menit</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PRINT & KIRIM INVOICE -->
+    <div id="invoiceModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5 relative">
+            <button onclick="closeInvoiceModal()" class="no-print absolute top-5 right-5 p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div id="invoicePrintableArea" class="space-y-4 border border-gray-200 rounded-2xl p-5 bg-white">
+                <div class="flex items-start justify-between border-b border-gray-200 pb-3">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-segar-700">INVOICE PESANAN</p>
+                        <h3 id="invStoreName" class="font-heading font-extrabold text-xl text-gray-900">Segar</h3>
+                        <p id="invStoreAddress" class="text-xs text-gray-500">-</p>
+                    </div>
+                    <div class="text-right">
+                        <span id="invOrderId" class="font-mono font-extrabold text-sm text-gray-900 block">#SGR-0000</span>
+                        <span id="invOrderDate" class="text-[11px] text-gray-400 block">-</span>
+                        <span id="invOrderStatus" class="inline-block mt-1 px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-segar-50 text-segar-800 border border-segar-200">-</span>
+                    </div>
+                </div>
+
+                <div class="text-xs space-y-1 text-gray-700">
+                    <p><strong>Pelanggan:</strong> <span id="invCustName">-</span></p>
+                    <p><strong>No. WhatsApp:</strong> <span id="invCustWa">-</span></p>
+                    <p><strong>Alamat Kirim:</strong> <span id="invCustAddress">-</span></p>
+                    <p><strong>Pembayaran:</strong> <span id="invPayment">-</span></p>
+                </div>
+
+                <div class="border-t border-b border-gray-200 py-3 space-y-2 text-xs">
+                    <div id="invItemsList" class="space-y-1.5"></div>
+                </div>
+
+                <div class="flex items-center justify-between text-sm font-extrabold text-gray-900">
+                    <span>Total Tagihan (Ongkir Gratis)</span>
+                    <span id="invTotalAmount" class="text-lg text-segar-700">Rp 0</span>
+                </div>
+            </div>
+
+            <div class="no-print flex flex-col sm:flex-row gap-2.5">
+                <button type="button" onclick="window.print()" class="flex-1 py-3 px-4 bg-gray-900 hover:bg-gray-800 text-white font-bold text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2 cursor-pointer">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>Print Invoice</span>
+                </button>
+                <a id="invSendWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 bg-segar-600 hover:bg-segar-700 text-white font-bold text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Kirim Invoice (WA)</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL BUAT TOKO BARU (KHUSUS ADMIN) -->
-    <div id="createStoreModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div id="createStoreModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
         <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-5 relative">
             <button onclick="closeCreateStoreModal()" class="absolute top-5 right-5 p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors cursor-pointer">
                 <i data-lucide="x" class="w-5 h-5"></i>
@@ -675,7 +869,6 @@
                     <input type="text" id="newStoreName" required placeholder="Contoh: Kebun Segar Nusantara"
                         class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                 </div>
-
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Tagline *</label>
@@ -688,13 +881,11 @@
                             class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-segar-500 outline-none">
                     </div>
                 </div>
-
                 <div>
                     <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Deskripsi Singkat Toko</label>
                     <textarea id="newStoreDesc" rows="2" placeholder="Menyediakan produk segar pilihan setiap hari."
                         class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:bg-white focus:border-segar-500 outline-none"></textarea>
                 </div>
-
                 <div class="flex items-center justify-end gap-2.5 pt-2">
                     <button type="button" onclick="closeCreateStoreModal()" class="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm rounded-xl cursor-pointer">
                         Batal
@@ -708,7 +899,7 @@
     </div>
 
     <!-- MODAL LOGIN ADMIN -->
-    <div id="loginModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div id="loginModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-6 relative">
             <button onclick="closeLoginModal()" class="absolute top-5 right-5 p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors cursor-pointer">
                 <i data-lucide="x" class="w-5 h-5"></i>
@@ -744,7 +935,7 @@
     </div>
 
     <!-- MODAL DETAIL PRODUK -->
-    <div id="productDetailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
+    <div id="productDetailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-xs no-print">
         <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl relative">
             <button onclick="closeProductDetailModal()" class="absolute top-4 right-4 z-10 p-2 bg-white/90 text-gray-600 hover:text-gray-900 rounded-full shadow-md cursor-pointer">
                 <i data-lucide="x" class="w-5 h-5"></i>
@@ -774,8 +965,8 @@
     </div>
 
     <!-- SLIDE-OVER KERANJANG BELANJA -->
-    <div id="cartOverlay" onclick="toggleCart()" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden transition-opacity"></div>
-    <aside id="cartDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white z-50 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div id="cartOverlay" onclick="toggleCart()" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden transition-opacity no-print"></div>
+    <aside id="cartDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white z-50 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col no-print">
         <div class="p-5 border-b border-gray-100 flex items-center justify-between bg-segar-50/70">
             <div class="flex items-center gap-2.5">
                 <i data-lucide="shopping-bag" class="w-5 h-5 text-segar-600"></i>
@@ -841,7 +1032,7 @@
     </aside>
 
     <!-- MODAL KONFIRMASI CHECKOUT -->
-    <div id="checkoutModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div id="checkoutModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs no-print">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div class="w-12 h-12 rounded-full bg-segar-100 text-segar-600 flex items-center justify-center mx-auto">
                 <i data-lucide="check-circle-2" class="w-7 h-7"></i>
@@ -849,15 +1040,19 @@
             <div class="text-center">
                 <span id="checkoutOrderIdBadge" class="inline-block px-3 py-1 bg-segar-50 text-segar-700 font-mono font-bold text-xs rounded-full border border-segar-200 mb-1.5">#SGR-1001</span>
                 <h3 class="font-heading font-bold text-xl text-gray-900">Pesanan Berhasil Dicatat!</h3>
-                <p class="text-sm text-gray-500 mt-1">Pesanan telah dikirim ke toko. Anda juga dapat mengirim ringkasan ke WhatsApp penjual:</p>
+                <p class="text-sm text-gray-500 mt-1">Pesanan telah masuk ke daftar pesanan dan bisa dilihat invoice atau statusnya.</p>
             </div>
-            <div id="orderSummaryBox" class="bg-gray-50 p-4 rounded-2xl text-xs font-mono text-gray-700 whitespace-pre-line border border-gray-200 max-h-52 overflow-y-auto"></div>
-            <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
-                <a id="waDirectLink" href="#" target="_blank" rel="noopener noreferrer" onclick="finishOrder()" class="flex-1 py-2.5 px-4 bg-segar-600 hover:bg-segar-700 text-white font-bold rounded-xl text-sm text-center flex items-center justify-center gap-1.5 transition-colors">
+            <div id="orderSummaryBox" class="bg-gray-50 p-4 rounded-2xl text-xs font-mono text-gray-700 whitespace-pre-line border border-gray-200 max-h-48 overflow-y-auto"></div>
+            <div class="flex flex-wrap gap-2 pt-2">
+                <button type="button" onclick="openInvoiceForLastOrder()" class="flex-1 py-2.5 px-3 bg-gray-900 hover:bg-gray-800 text-white font-bold rounded-xl text-xs text-center flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    <span>Lihat / Print Invoice</span>
+                </button>
+                <a id="waDirectLink" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-3 bg-segar-600 hover:bg-segar-700 text-white font-bold rounded-xl text-xs text-center flex items-center justify-center gap-1.5">
                     <i data-lucide="message-circle" class="w-4 h-4"></i>
-                    <span>Kirim ke WhatsApp</span>
+                    <span>Kirim WA</span>
                 </a>
-                <button onclick="finishOrder()" class="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-xl text-sm transition-colors cursor-pointer">
+                <button onclick="finishOrder()" class="w-full py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-xl text-xs cursor-pointer">
                     Selesai &amp; Tutup
                 </button>
             </div>
@@ -865,7 +1060,7 @@
     </div>
 
     <!-- MODAL KONFIRMASI RESET DATA TOKO -->
-    <div id="resetConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div id="resetConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs no-print">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
             <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
                 <i data-lucide="alert-triangle" class="w-6 h-6"></i>
@@ -884,19 +1079,18 @@
     </div>
 
     <!-- TOAST NOTIFIKASI -->
-    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-gray-900 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-2xl shadow-xl border border-gray-800">
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-gray-900 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-2xl shadow-xl border border-gray-800 no-print">
         <i data-lucide="check-circle" class="w-4 h-4 text-segar-400 flex-shrink-0"></i>
         <span id="toastMessage">Berhasil</span>
     </div>
 
     <script>
-        // =====================================================================
-        // KONFIGURASI MULTI-TOKO & KEAMANAN ADMIN
-        // =====================================================================
         const STORAGE_KEYS = {
-            STORES: 'toko_multi_stores_v1',
-            ACTIVE_STORE_ID: 'toko_active_store_id_v1',
-            ADMIN_CREDS: 'toko_admin_creds_v1'
+            STORES: 'toko_multi_stores_v2',
+            ACTIVE_STORE_ID: 'toko_active_store_id_v2',
+            ADMIN_CREDS: 'toko_admin_creds_v2',
+            CUSTOMERS: 'toko_customers_v1',
+            ACTIVE_CUSTOMER_ID: 'toko_active_customer_id_v1'
         };
 
         const DEFAULT_ADMIN_CREDS = {
@@ -984,6 +1178,20 @@
             localStorage.setItem(STORAGE_KEYS.ADMIN_CREDS, JSON.stringify(creds));
         }
 
+        function loadCustomers() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.CUSTOMERS);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveCustomers(list) {
+            localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(list));
+        }
+
         function loadStores() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEYS.STORES);
@@ -1014,6 +1222,7 @@
 
         let adminCreds = loadAdminCreds();
         let stores = loadStores();
+        let customers = loadCustomers();
 
         const urlParams = new URLSearchParams(window.location.search);
         const queryStoreId = urlParams.get('store');
@@ -1026,14 +1235,18 @@
         }
         localStorage.setItem(STORAGE_KEYS.ACTIVE_STORE_ID, activeStoreId);
 
+        let activeCustomerId = localStorage.getItem(STORAGE_KEYS.ACTIVE_CUSTOMER_ID) || '';
+        function getActiveCustomer() {
+            return customers.find(c => c.id === activeCustomerId) || null;
+        }
+
         function getActiveStore() {
             return stores.find(s => s.id === activeStoreId) || stores[0];
         }
 
-        // State aplikasi
         let isAdminLoggedIn = false;
-        let currentView = 'store'; // 'store' | 'admin'
-        let currentAdminTab = 'orders'; // 'orders' | 'products' | 'settings' | 'stores' | 'security'
+        let currentView = 'store';
+        let currentAdminTab = 'orders';
         let selectedCategory = 'Semua';
         let searchQuery = '';
         let selectedOrderStatus = 'Semua';
@@ -1042,10 +1255,8 @@
         let pendingLogoBase64 = '';
         let logoClickTimestamps = [];
         let lastCreatedOrder = null;
+        let leafletMapInstance = null;
 
-        // =====================================================================
-        // UTILITAS & KEAMANAN AKSES ADMIN
-        // =====================================================================
         function formatRupiah(num) {
             return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
         }
@@ -1086,7 +1297,399 @@
         }
 
         // =====================================================================
-        // RENDER HEADER, NAVIGASI ADMIN & MENU CREATE TOKO (KHUSUS ADMIN)
+        // AKUN KUSTOMER (DAFTAR, LOGIN, LOGOUT & PESANAN SAYA)
+        // =====================================================================
+        function renderCustomerNavControls() {
+            const navEl = document.getElementById('customerNavControls');
+            const ordersSection = document.getElementById('customerOrdersSection');
+            const cust = getActiveCustomer();
+
+            if (currentView === 'admin') {
+                navEl.innerHTML = '';
+                ordersSection.classList.add('hidden');
+                return;
+            }
+
+            if (cust) {
+                document.getElementById('activeCustomerNameLabel').textContent = cust.name;
+                navEl.innerHTML = `
+                    <button onclick="toggleCustomerOrdersSection(true)" class="px-3 py-2 bg-white hover:bg-segar-50 text-segar-800 border border-segar-200 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="package-check" class="w-4 h-4 text-segar-600"></i>
+                        <span class="hidden sm:inline">Pesanan Saya</span>
+                    </button>
+                    <button onclick="logoutCustomer()" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer" title="Keluar Akun">
+                        <i data-lucide="user-x" class="w-4 h-4"></i>
+                        <span class="hidden md:inline">${cust.name.split(' ')[0]}</span>
+                    </button>
+                `;
+                ordersSection.classList.remove('hidden');
+                renderCustomerOrders();
+                prefillCheckoutFromCustomer(cust);
+            } else {
+                ordersSection.classList.add('hidden');
+                navEl.innerHTML = `
+                    <button onclick="openCustomerAuthModal('login')" class="px-3 py-2 bg-white hover:bg-gray-100 text-gray-800 border border-gray-200 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="log-in" class="w-4 h-4 text-segar-600"></i>
+                        <span>Masuk</span>
+                    </button>
+                    <button onclick="openCustomerAuthModal('register')" class="hidden sm:flex px-3 py-2 bg-segar-600 hover:bg-segar-700 text-white rounded-full text-xs font-bold items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>Daftar</span>
+                    </button>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        function prefillCheckoutFromCustomer(cust) {
+            if (!cust) return;
+            const n = document.getElementById('custName');
+            const w = document.getElementById('custWhatsapp');
+            const a = document.getElementById('custAddress');
+            if (n && !n.value) n.value = cust.name;
+            if (w && !w.value) w.value = cust.wa;
+            if (a && !a.value) a.value = cust.address;
+        }
+
+        function toggleCustomerOrdersSection(scrollToIt = false) {
+            const cust = getActiveCustomer();
+            if (!cust) {
+                openCustomerAuthModal('login');
+                return;
+            }
+            const sec = document.getElementById('customerOrdersSection');
+            sec.classList.remove('hidden');
+            renderCustomerOrders();
+            if (scrollToIt) {
+                sec.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function openCustomerAuthModal(mode = 'login') {
+            document.getElementById('customerAuthError').classList.add('hidden');
+            switchCustomerAuthTab(mode);
+            const modal = document.getElementById('customerAuthModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeCustomerAuthModal() {
+            const modal = document.getElementById('customerAuthModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function switchCustomerAuthTab(mode) {
+            const loginForm = document.getElementById('customerLoginForm');
+            const regForm = document.getElementById('customerRegisterForm');
+            const loginBtn = document.getElementById('authTabLoginBtn');
+            const regBtn = document.getElementById('authTabRegisterBtn');
+            document.getElementById('customerAuthError').classList.add('hidden');
+
+            if (mode === 'register') {
+                loginForm.classList.add('hidden');
+                regForm.classList.remove('hidden');
+                regBtn.className = 'py-2 rounded-xl text-xs font-bold bg-white text-segar-800 shadow-2xs cursor-pointer';
+                loginBtn.className = 'py-2 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 cursor-pointer';
+            } else {
+                regForm.classList.add('hidden');
+                loginForm.classList.remove('hidden');
+                loginBtn.className = 'py-2 rounded-xl text-xs font-bold bg-white text-segar-800 shadow-2xs cursor-pointer';
+                regBtn.className = 'py-2 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 cursor-pointer';
+            }
+        }
+
+        function showCustomerAuthError(msg) {
+            const el = document.getElementById('customerAuthError');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function handleCustomerRegister(e) {
+            e.preventDefault();
+            const name = document.getElementById('custRegName').value.trim();
+            const email = document.getElementById('custRegEmail').value.trim().toLowerCase();
+            const wa = document.getElementById('custRegWa').value.trim();
+            const address = document.getElementById('custRegAddress').value.trim();
+            const password = document.getElementById('custRegPassword').value;
+
+            if (!name || !email || !wa || !address || password.length < 4) {
+                showCustomerAuthError('Lengkapi semua kolom dan gunakan password minimal 4 karakter.');
+                return;
+            }
+            if (customers.some(c => c.email.toLowerCase() === email)) {
+                showCustomerAuthError('Email / username tersebut sudah terdaftar. Silakan login.');
+                return;
+            }
+
+            const newCust = {
+                id: 'cust_' + Date.now(),
+                name,
+                email,
+                wa,
+                address,
+                password
+            };
+            customers.push(newCust);
+            saveCustomers(customers);
+
+            activeCustomerId = newCust.id;
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_CUSTOMER_ID, activeCustomerId);
+
+            closeCustomerAuthModal();
+            renderCustomerNavControls();
+            showToast(`Akun pelanggan "${name}" berhasil dibuat & masuk!`);
+        }
+
+        function handleCustomerLogin(e) {
+            e.preventDefault();
+            const identifier = document.getElementById('custLoginIdentifier').value.trim().toLowerCase();
+            const password = document.getElementById('custLoginPassword').value;
+
+            const found = customers.find(c =>
+                (c.email.toLowerCase() === identifier || c.name.toLowerCase() === identifier)
+                && c.password === password
+            );
+
+            if (!found) {
+                showCustomerAuthError('Email/username atau password pelanggan tidak cocok.');
+                return;
+            }
+
+            activeCustomerId = found.id;
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_CUSTOMER_ID, activeCustomerId);
+            closeCustomerAuthModal();
+            renderCustomerNavControls();
+            showToast(`Selamat datang kembali, ${found.name}!`);
+        }
+
+        function logoutCustomer() {
+            activeCustomerId = '';
+            localStorage.removeItem(STORAGE_KEYS.ACTIVE_CUSTOMER_ID);
+            renderCustomerNavControls();
+            showToast('Anda keluar dari akun pelanggan');
+        }
+
+        function getStatusBadgeClass(status) {
+            switch (status) {
+                case 'Dikirim':
+                    return 'bg-sky-100 text-sky-800 border-sky-200';
+                case 'Selesai':
+                    return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                case 'Diproses':
+                    return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+                case 'Dibatalkan':
+                    return 'bg-rose-100 text-rose-800 border-rose-200';
+                default:
+                    return 'bg-amber-100 text-amber-800 border-amber-200';
+            }
+        }
+
+        function renderCustomerOrders() {
+            const cust = getActiveCustomer();
+            const container = document.getElementById('customerOrdersList');
+            if (!cust || !container) return;
+
+            const store = getActiveStore();
+            const myOrders = (store.orders || []).filter(o =>
+                (o.customerId && o.customerId === cust.id)
+                || (o.customerEmail && o.customerEmail.toLowerCase() === cust.email.toLowerCase())
+            );
+
+            if (myOrders.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-8 text-sm text-gray-500 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                        Belum ada pesanan di toko <strong>${store.name}</strong> untuk akun <strong>${cust.name}</strong>.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = myOrders.map(o => {
+                const isShipping = o.status === 'Dikirim';
+                return `
+                    <div class="bg-gray-50/80 rounded-2xl p-5 border border-gray-200 space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="font-mono font-bold text-xs px-2.5 py-1 rounded-full bg-white text-gray-900 border border-gray-200">${o.id}</span>
+                                <p class="text-[11px] text-gray-400 mt-1">${o.createdAt || ''}</p>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold border ${getStatusBadgeClass(o.status)}">${o.status}</span>
+                        </div>
+
+                        <div class="text-xs text-gray-700 space-y-0.5">
+                            <p><strong>Alamat Tujuan:</strong> ${o.address}</p>
+                            <p><strong>Pembayaran:</strong> ${o.payment}</p>
+                        </div>
+
+                        <div class="bg-white rounded-xl p-3 text-xs space-y-1 border border-gray-100">
+                            ${(o.items || []).map(it => `<div class="flex justify-between"><span>${it.name} x${it.qty}</span><span class="font-semibold">${formatRupiah(it.price * it.qty)}</span></div>`).join('')}
+                            <div class="flex justify-between font-bold text-sm text-gray-900 pt-1.5 border-t border-gray-100">
+                                <span>Total</span>
+                                <span class="text-segar-700">${formatRupiah(o.total)}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button onclick="openInvoiceModal('${o.id}')" class="px-3.5 py-2 bg-white hover:bg-gray-100 text-gray-800 border border-gray-200 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-segar-700"></i>
+                                <span>Print / Kirim Invoice</span>
+                            </button>
+                            ${isShipping
+                                ? `<button onclick="openDeliveryMapModal('${o.id}')" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                                    <span>Lihat Peta Pengantaran</span>
+                                   </button>`
+                                : `<span class="text-[11px] text-gray-400 italic">Peta aktif saat status Dikirim</span>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // PETA PENGANTARAN (STATUS DIKIRIM)
+        // =====================================================================
+        function openDeliveryMapModal(orderId) {
+            const store = getActiveStore();
+            const order = (store.orders || []).find(o => o.id === orderId);
+            if (!order) return;
+
+            document.getElementById('mapModalTitle').textContent = `Rute Pengantaran ${order.id}`;
+            document.getElementById('mapModalSubtitle').textContent = `Penerima: ${order.customerName} • Status: ${order.status}`;
+            document.getElementById('mapOriginLabel').textContent = `${store.name} (${store.address})`;
+            document.getElementById('mapDestLabel').textContent = order.address;
+            document.getElementById('mapEtaLabel').textContent = 'Dalam perjalanan (~15-30 menit)';
+
+            const modal = document.getElementById('deliveryMapModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+
+            // Koordinat default area toko & estimasi titik kurir/tujuan di sekitar Bekasi/Jakarta
+            const storeLatLng = [-6.2383, 106.9756];
+            const courierLatLng = [-6.2445, 106.9860];
+            const destLatLng = [-6.2520, 106.9965];
+
+            setTimeout(() => {
+                const mapEl = document.getElementById('deliveryMapCanvas');
+                if (typeof L !== 'undefined') {
+                    if (leafletMapInstance) {
+                        leafletMapInstance.remove();
+                        leafletMapInstance = null;
+                    }
+                    mapEl.innerHTML = '';
+                    leafletMapInstance = L.map('deliveryMapCanvas').setView(courierLatLng, 14);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap'
+                    }).addTo(leafletMapInstance);
+
+                    L.marker(storeLatLng).addTo(leafletMapInstance).bindPopup(`<b>Toko: ${store.name}</b><br>${store.address}`).openPopup();
+                    L.marker(courierLatLng).addTo(leafletMapInstance).bindPopup(`<b>Kurir Pengantar</b><br>Pesanan ${order.id}`);
+                    L.marker(destLatLng).addTo(leafletMapInstance).bindPopup(`<b>Alamat Pelanggan</b><br>${order.address}`);
+
+                    L.polyline([storeLatLng, courierLatLng, destLatLng], {
+                        color: '#059669',
+                        weight: 4,
+                        dashArray: '8, 6'
+                    }).addTo(leafletMapInstance);
+
+                    leafletMapInstance.fitBounds([storeLatLng, destLatLng], { padding: [30, 30] });
+                } else {
+                    mapEl.innerHTML = `
+                        <div class="w-full h-full bg-gradient-to-br from-emerald-100 via-sky-50 to-amber-50 p-6 flex flex-col justify-between text-xs">
+                            <div class="flex justify-between items-center font-bold text-gray-800">
+                                <span class="px-3 py-1 bg-white rounded-full shadow-2xs">🏪 Toko: ${store.name}</span>
+                                <span class="px-3 py-1 bg-sky-600 text-white rounded-full shadow-2xs">🚚 Kurir Menuju Lokasi</span>
+                                <span class="px-3 py-1 bg-white rounded-full shadow-2xs">🏠 ${order.customerName}</span>
+                            </div>
+                            <div class="my-auto border-t-2 border-dashed border-segar-600 relative"></div>
+                            <p class="text-center text-gray-600">Rute pengantaran aktif menuju: <strong>${order.address}</strong></p>
+                        </div>
+                    `;
+                }
+            }, 80);
+        }
+
+        function closeDeliveryMapModal() {
+            const modal = document.getElementById('deliveryMapModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // =====================================================================
+        // PRINT & KIRIM INVOICE
+        // =====================================================================
+        function buildInvoiceText(order, store) {
+            return [
+                `*INVOICE ${store.name.toUpperCase()}*`,
+                `No. Invoice: ${order.id}`,
+                `Tanggal: ${order.createdAt || '-'}`,
+                `Status: ${order.status}`,
+                `Pelanggan: ${order.customerName} (${order.customerWa})`,
+                `Alamat: ${order.address}`,
+                `Pembayaran: ${order.payment}`,
+                `------------------------`,
+                ...(order.items || []).map(it => `${it.name} (${it.qty}x) - ${formatRupiah(it.price * it.qty)}`),
+                `------------------------`,
+                `*Total Tagihan: ${formatRupiah(order.total)}*`
+            ].join('\n');
+        }
+
+        function openInvoiceModal(orderId) {
+            const store = getActiveStore();
+            const order = (store.orders || []).find(o => o.id === orderId);
+            if (!order) return;
+
+            document.getElementById('invStoreName').textContent = store.name;
+            document.getElementById('invStoreAddress').textContent = store.address;
+            document.getElementById('invOrderId').textContent = order.id;
+            document.getElementById('invOrderDate').textContent = order.createdAt || '';
+            document.getElementById('invOrderStatus').textContent = order.status;
+
+            document.getElementById('invCustName').textContent = order.customerName;
+            document.getElementById('invCustWa').textContent = order.customerWa;
+            document.getElementById('invCustAddress').textContent = order.address;
+            document.getElementById('invPayment').textContent = order.payment;
+
+            document.getElementById('invItemsList').innerHTML = (order.items || []).map(it => `
+                <div class="flex justify-between gap-2">
+                    <span>${it.name} <strong class="text-gray-500">x${it.qty}</strong></span>
+                    <span class="font-semibold text-gray-900">${formatRupiah(it.price * it.qty)}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('invTotalAmount').textContent = formatRupiah(order.total);
+
+            const targetWa = (order.customerWa || store.waNumber || '6281234567890')
+                .replace(/^0/, '62')
+                .replace(/[^0-9]/g, '');
+            const invText = buildInvoiceText(order, store);
+            document.getElementById('invSendWaBtn').href = `https://wa.me/${targetWa}?text=${encodeURIComponent(invText)}`;
+
+            const modal = document.getElementById('invoiceModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeInvoiceModal() {
+            const modal = document.getElementById('invoiceModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openInvoiceForLastOrder() {
+            if (!lastCreatedOrder) return;
+            const id = lastCreatedOrder.id;
+            finishOrder();
+            openInvoiceModal(id);
+        }
+
+        // =====================================================================
+        // RENDER TOKO, ADMIN & MULTI-TOKO
         // =====================================================================
         function renderLogoBox(containerEl, logoValue, iconSizeClass = 'w-6 h-6') {
             if (!containerEl) return;
@@ -1124,7 +1727,6 @@
             const navSlot = document.getElementById('adminNavControls');
             const createStoreSlot = document.getElementById('adminCreateStoreActionSlot');
 
-            // Hanya admin yang sudah login yang bisa melihat menu "Create Toko Baru"
             if (isAdminLoggedIn) {
                 navSlot.classList.remove('hidden');
                 navSlot.classList.add('flex');
@@ -1146,7 +1748,6 @@
                     </button>
                 `;
             } else {
-                // Pastikan tidak ada menu create toko di mode pelanggan / belum login
                 navSlot.classList.add('hidden');
                 navSlot.classList.remove('flex');
                 navSlot.innerHTML = '';
@@ -1192,13 +1793,11 @@
                 cartBtn.classList.remove('hidden');
                 renderStoreProducts();
             }
+            renderCustomerNavControls();
             renderAdminNavControls();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        // =====================================================================
-        // LOGIN & LOGOUT ADMIN
-        // =====================================================================
         function openLoginModal() {
             document.getElementById('loginErrorMsg').classList.add('hidden');
             document.getElementById('loginUsername').value = '';
@@ -1237,9 +1836,6 @@
             showToast('Anda telah keluar dari mode admin');
         }
 
-        // =====================================================================
-        // FITUR BUAT TOKO BARU (HANYA BISA DILAKUKAN ADMIN)
-        // =====================================================================
         function openCreateStoreModal() {
             if (!requireAdmin()) return;
             document.getElementById('createStoreForm').reset();
@@ -1358,9 +1954,6 @@
             lucide.createIcons();
         }
 
-        // =====================================================================
-        // KATALOG PRODUK PELANGGAN & KERANJANG
-        // =====================================================================
         function filterByCategory(cat) {
             selectedCategory = cat;
             document.querySelectorAll('.cat-btn').forEach(btn => {
@@ -1494,6 +2087,7 @@
                 drawer.classList.add('translate-x-full');
                 overlay.classList.add('hidden');
             } else {
+                prefillCheckoutFromCustomer(getActiveCustomer());
                 renderCart();
                 overlay.classList.remove('hidden');
                 drawer.classList.remove('translate-x-full');
@@ -1587,6 +2181,7 @@
         }
 
         function processCheckout() {
+            const cust = getActiveCustomer();
             const name = document.getElementById('custName').value.trim();
             const wa = document.getElementById('custWhatsapp').value.trim();
             const address = document.getElementById('custAddress').value.trim();
@@ -1602,7 +2197,6 @@
             const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
             const orderId = '#SGR-' + Math.floor(1000 + Math.random() * 9000);
 
-            // Kurangi stok produk
             cart.forEach(item => {
                 const prod = (store.products || []).find(p => p.id === item.id);
                 if (prod) {
@@ -1613,6 +2207,8 @@
             const orderObj = {
                 id: orderId,
                 createdAt: new Date().toLocaleString('id-ID'),
+                customerId: cust ? cust.id : '',
+                customerEmail: cust ? cust.email : '',
                 customerName: name,
                 customerWa: wa,
                 address,
@@ -1648,6 +2244,7 @@
             updateCartBadge();
             toggleCart();
             renderStoreProducts();
+            renderCustomerOrders();
 
             const modal = document.getElementById('checkoutModal');
             modal.classList.remove('hidden');
@@ -1662,9 +2259,6 @@
             lastCreatedOrder = null;
         }
 
-        // =====================================================================
-        // DASHBOARD ADMIN: TAB, PESANAN, PRODUK, PENGATURAN & KEAMANAN
-        // =====================================================================
         function switchAdminTab(tab) {
             if (!requireAdmin()) return;
             currentAdminTab = tab;
@@ -1724,6 +2318,7 @@
             order.status = newStatus;
             saveStores(stores);
             renderAdminOrders();
+            renderCustomerOrders();
             showToast(`Status ${orderId} diubah ke "${newStatus}"`);
         }
 
@@ -1782,8 +2377,22 @@
                             <span class="text-segar-700">${formatRupiah(o.total)}</span>
                         </div>
                     </div>
+
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button onclick="openInvoiceModal('${o.id}')" class="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                            <span>Print / Kirim Invoice</span>
+                        </button>
+                        ${o.status === 'Dikirim'
+                            ? `<button onclick="openDeliveryMapModal('${o.id}')" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                                <span>Peta Pengantaran</span>
+                               </button>`
+                            : ''}
+                    </div>
                 </div>
             `).join('');
+            lucide.createIcons();
         }
 
         function handleProductImageFile(e) {
@@ -2031,9 +2640,6 @@
             showToast('Data toko aktif dikembalikan ke default');
         }
 
-        // =====================================================================
-        // KEAMANAN AKUN ADMIN
-        // =====================================================================
         function populateSecurityForm() {
             document.getElementById('secNewUsername').value = adminCreds.username;
             document.getElementById('secOldPassword').value = '';
@@ -2111,11 +2717,9 @@
             showToast('Kredensial admin direset ke bawaan');
         }
 
-        // =====================================================================
-        // INISIALISASI AWAL
-        // =====================================================================
         (function initApp() {
             renderStoreBranding();
+            renderCustomerNavControls();
             renderAdminNavControls();
             renderStoreProducts();
             updateCartBadge();
