@@ -41,7 +41,11 @@
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         @media print {
             body * { visibility: hidden !important; }
-            #invoicePrintableArea, #invoicePrintableArea * { visibility: visible !important; }
+            #invoicePrintableArea, #invoicePrintableArea * {
+                visibility: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
             #invoicePrintableArea {
                 position: fixed !important;
                 left: 0 !important;
@@ -805,6 +809,11 @@
             </button>
 
             <div id="invoicePrintableArea" class="space-y-4 border border-gray-200 rounded-2xl p-5 bg-white">
+                <!-- Header Logo Segar di Atas Invoice -->
+                <div class="flex justify-center pb-2 border-b border-dashed border-gray-200">
+                    <img id="invHeaderLogo" src="" alt="Logo Segar" class="h-14 w-auto object-contain">
+                </div>
+
                 <div class="flex items-start justify-between border-b border-gray-200 pb-3">
                     <div>
                         <p class="text-[11px] font-bold uppercase tracking-wider text-segar-700">INVOICE PESANAN (ADMIN)</p>
@@ -1109,6 +1118,33 @@
     </div>
 
     <script>
+        const DEFAULT_INVOICE_LOGO_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 155" width="460" height="155">
+                <rect width="460" height="155" fill="#ffffff"/>
+                <!-- Daun belakang -->
+                <path d="M92 52 C84 26, 98 10, 114 22 C122 28, 120 46, 108 58 Z" fill="#598229"/>
+                <!-- Daun depan bergelombang -->
+                <path d="M106 60 C114 34, 134 16, 152 24 C166 30, 162 50, 146 62 C134 70, 118 70, 106 60 Z" fill="#8DBE3F"/>
+                <path d="M112 58 Q132 42 148 30" stroke="#ffffff" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <!-- Percikan kuning di kiri atas -->
+                <ellipse cx="64" cy="40" rx="5" ry="11" transform="rotate(-32 64 40)" fill="#F7B71D"/>
+                <ellipse cx="80" cy="33" rx="4.5" ry="9" transform="rotate(-10 80 33)" fill="#F7B71D"/>
+                <!-- Tangkai paprika/sayur -->
+                <path d="M84 56 C82 47, 75 45, 72 47" stroke="#598229" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+                <path d="M77 56 L92 56 L86 63 Z" fill="#598229"/>
+                <!-- Badan sayur hijau -->
+                <path d="M64 66 C52 72, 50 96, 66 108 C76 115, 86 115, 96 112 C106 116, 116 110, 116 94 C116 74, 108 60, 92 60 C82 60, 74 62, 64 66 Z" fill="#8DBE3F"/>
+                <path d="M64 66 C52 72, 50 96, 66 108 C59 95, 60 76, 70 66 Z" fill="#598229"/>
+                <path d="M84 68 C89 65, 95 69, 96 76" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <!-- Lengkungan senyum kuning di bawah -->
+                <path d="M55 106 C85 136, 160 138, 212 114" stroke="#F7B71D" stroke-width="6.5" fill="none" stroke-linecap="round"/>
+                <!-- Teks 'segar' -->
+                <text x="126" y="106" font-family="Georgia, 'Times New Roman', serif" font-size="78" font-weight="bold" fill="#598229" letter-spacing="-1">segar</text>
+                <!-- Daun kecil di atas huruf g -->
+                <path d="M266 56 C270 49, 278 48, 281 52 C278 57, 271 58, 266 56 Z" fill="#8DBE3F"/>
+            </svg>
+        `);
+
         const STORAGE_KEYS = {
             STORES: 'toko_multi_stores_v2',
             ACTIVE_STORE_ID: 'toko_active_store_id_v2',
@@ -1557,7 +1593,6 @@
                 return;
             }
 
-            // Pelanggan hanya melihat status pesanan & peta pengantaran saat Dikirim (tidak ada menu invoice)
             container.innerHTML = myOrders.map(o => {
                 const isShipping = o.status === 'Dikirim';
                 return `
@@ -1690,6 +1725,14 @@
             const store = getActiveStore();
             const order = (store.orders || []).find(o => o.id === orderId);
             if (!order) return;
+
+            const invLogoEl = document.getElementById('invHeaderLogo');
+            if (invLogoEl) {
+                invLogoEl.src = (store.logo && (store.logo.startsWith('data:image') || store.logo.startsWith('http')))
+                    ? store.logo
+                    : DEFAULT_INVOICE_LOGO_SVG;
+                invLogoEl.alt = `Logo ${store.name}`;
+            }
 
             document.getElementById('invStoreName').textContent = store.name;
             document.getElementById('invStoreAddress').textContent = store.address;
